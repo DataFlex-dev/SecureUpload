@@ -63,6 +63,12 @@ Class cWebSecureBaseFileUpload_Mixin is a Mixin
         Property Boolean pbCheckVirus C_SECUP_CHECK_VIRUS_DEFAULT
         {Category=Behavior}
         Property Boolean pbCheckContent C_SECUP_CHECK_CONTENT_DEFAULT
+        // How strict pbCheckContent compares the extension with the detected content.
+        // C_SECUP_CONTENT_CHECK_STRICT (default): exact match required.
+        // C_SECUP_CONTENT_CHECK_CATEGORY: mismatch allowed within the same category (see ContentCheckCategories).
+        {Category=Behavior}
+        {EnumList="C_SECUP_CONTENT_CHECK_STRICT, C_SECUP_CONTENT_CHECK_CATEGORY"}
+        Property Integer peContentCheckMode C_SECUP_CONTENT_CHECK_MODE_DEFAULT
         {Category=Behavior}
         Property Boolean pbAutoCommit C_SECUP_AUTO_COMMIT_DEFAULT
     End_Procedure
@@ -231,6 +237,8 @@ Class cWebSecureBaseFileUpload_Mixin is a Mixin
     
     { Visibility=Private }
     Register_Function StrCount String sSearch String sValue Returns UBigInt
+    { Visibility=Private }
+    Register_Function ContentCheck String sLocalPath String sFileName Returns Integer
     
     { Visibility=Private }
     Function GenerateUploadPathForFile String sFileName Returns String
@@ -320,13 +328,13 @@ Class cWebSecureBaseFileUpload_Mixin is a Mixin
         
         // File type check
         If (pbCheckContent(Self)) Begin
-            Get FileMatchesPattern (psAccept(Self)) sLocalPath to iErr
+            Get ContentCheck sLocalPath sFileName to iErr
             If (iErr) Begin
                 If (pbAutoEraseFileOnFail(Self)) Begin
                     EraseFile sLocalPath
                 End
                 Get FileErrToMessage iErr sFileName to sMessage
-                Send hoFileFailed sFileName sLocalPath C_SECUP_FILETYPE_CHECK_FAILED sMessage
+                Send hoFileFailed sFileName sLocalPath C_SECUP_FILETYPE_CHECK_FAILED sMessage hoDropTarget eDropPosition
                 Function_Return ""
             End
         End
@@ -407,6 +415,76 @@ Class cWebSecureBaseFileUpload_Mixin is a Mixin
         Function_Return sFileName
     End_Function
     
+    // Returns the content categories used by C_SECUP_CONTENT_CHECK_CATEGORY.
+    // Each element is a comma separated list of extensions that may be exchanged with each other.
+    // Augment this function to add, remove or change categories.
+    Function ContentCheckCategories Returns String[]
+        String[] asCategories
+        Move C_SECUP_CONTENT_CATEGORY_IMAGE    to asCategories[SizeOfArray(asCategories)]
+        Move C_SECUP_CONTENT_CATEGORY_VIDEO    to asCategories[SizeOfArray(asCategories)]
+        Move C_SECUP_CONTENT_CATEGORY_AUDIO    to asCategories[SizeOfArray(asCategories)]
+        Move C_SECUP_CONTENT_CATEGORY_DOCUMENT to asCategories[SizeOfArray(asCategories)]
+        Move C_SECUP_CONTENT_CATEGORY_TEXT     to asCategories[SizeOfArray(asCategories)]
+        Move C_SECUP_CONTENT_CATEGORY_ARCHIVE  to asCategories[SizeOfArray(asCategories)]
+        Function_Return asCategories
+    End_Function
+
+    // True when extension sExt and the detected MIME type sMime belong to the same category:
+    // sExt is listed in a category, and sMime is a valid MIME type for one of that category's extensions.
+    { Visibility=Private }
+    Function IsContentInSameCategory String sMime String sExt Returns Boolean
+        String[] asCategories asExts
+        Integer iCat iExt
+
+        Move (Lowercase(Replace(".", Trim(sExt), ""))) to sExt
+        If (SizeOfString(sExt) = 0 or SizeOfString(sMime) = 0) Begin
+            Function_Return False
+        End
+
+        Get ContentCheckCategories to asCategories
+        For iCat from 0 to (SizeOfArray(asCategories) - 1)
+            Move (StrSplitToArrayTrimmedLower(asCategories[iCat], ",")) to asExts
+            For iExt from 0 to (SizeOfArray(asExts) - 1)
+                Move (Replace(".", asExts[iExt], "")) to asExts[iExt]
+            Loop
+
+            If (SearchArray(sExt, asExts) <> -1) Begin
+                For iExt from 0 to (SizeOfArray(asExts) - 1)
+                    If (FileExtMatchesMime(sMime, asExts[iExt])) Begin
+                        Function_Return True
+                    End
+                Loop
+            End
+        Loop
+
+        Function_Return False
+    End_Function
+
+    // Checks the content of sLocalPath against its extension and psAccept.
+    // Returns a C_FileMatch_* value (C_FileMatch_Match = OK).
+    { Visibility=Private }
+    Function ContentCheck String sLocalPath String sFileName Returns Integer
+        Integer iErr iPos
+        String sExt sMime
+
+        Get FileMatchesPattern (psAccept(Self)) sLocalPath to iErr
+
+        If (iErr = C_FileMatch_FileDoesNotMatchContent and peContentCheckMode(Self) = C_SECUP_CONTENT_CHECK_CATEGORY) Begin
+            Move (RightPos(".", sFileName)) to iPos
+            If (iPos) Begin
+                Move (Right(sFileName, Length(sFileName) - iPos)) to sExt
+            End
+            Move (Lowercase(FileMimeType(sLocalPath))) to sMime
+
+            If (IsContentInSameCategory(Self, sMime, sExt)) Begin
+                // Same category: skip the exact extension check, but still apply psAccept.
+                Get FileMatchesPattern (psAccept(Self)) sLocalPath False to iErr
+            End
+        End
+
+        Function_Return iErr
+    End_Function
+
     { Visibility=Private }
     Function DoFileFinished String sFileName String sResourceId Returns String
         Function_Return (DoFileFinishedEx(Self, sFileName, sResourceId, (RefProc(OnFileFailed)), (RefProc(OnFileFinished))))

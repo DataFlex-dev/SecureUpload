@@ -15,6 +15,42 @@ Define C_SECUP_AVCHECK_SUCCESSCODE_DEFAULT for C_AVCHECK_SUCCESSCODE_DEFAULT
 #IFNDEF C_SECUP_CHECK_CONTENT_DEFAULT
 Define C_SECUP_CHECK_CONTENT_DEFAULT for True
 #ENDIF
+// Content check modes (peContentCheckMode)
+// STRICT  : the detected content (MIME) must match the file extension exactly.
+// CATEGORY: a mismatch is allowed when the extension and the detected content
+//           belong to the same content category (e.g. .png with JPEG content).
+#IFNDEF C_SECUP_CONTENT_CHECK_STRICT
+Define C_SECUP_CONTENT_CHECK_STRICT   for 0
+#ENDIF
+#IFNDEF C_SECUP_CONTENT_CHECK_CATEGORY
+Define C_SECUP_CONTENT_CHECK_CATEGORY for 1
+#ENDIF
+#IFNDEF C_SECUP_CONTENT_CHECK_MODE_DEFAULT
+Define C_SECUP_CONTENT_CHECK_MODE_DEFAULT for C_SECUP_CONTENT_CHECK_STRICT
+#ENDIF
+
+// Content categories used by C_SECUP_CONTENT_CHECK_CATEGORY.
+// Executables/applications deliberately have no category: they are always checked strictly.
+// Keep risky formats (svg, html, macro documents) out of these lists.
+#IFNDEF C_SECUP_CONTENT_CATEGORY_IMAGE
+Define C_SECUP_CONTENT_CATEGORY_IMAGE    for ".jpg,.jpeg,.jpe,.png,.gif,.bmp,.tif,.tiff,.webp"
+#ENDIF
+#IFNDEF C_SECUP_CONTENT_CATEGORY_VIDEO
+Define C_SECUP_CONTENT_CATEGORY_VIDEO    for ".mp4,.m4v,.mkv,.avi,.mov,.qt,.mpg,.mpeg,.vob,.webm,.wmv"
+#ENDIF
+#IFNDEF C_SECUP_CONTENT_CATEGORY_AUDIO
+Define C_SECUP_CONTENT_CATEGORY_AUDIO    for ".mp3,.wav,.flac,.ogg,.oga,.opus,.m4a,.weba,.mid,.midi,.aif,.aiff,.wma,.au,.snd"
+#ENDIF
+#IFNDEF C_SECUP_CONTENT_CATEGORY_DOCUMENT
+Define C_SECUP_CONTENT_CATEGORY_DOCUMENT for ".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.rtf"
+#ENDIF
+#IFNDEF C_SECUP_CONTENT_CATEGORY_TEXT
+Define C_SECUP_CONTENT_CATEGORY_TEXT     for ".txt,.csv,.tsv"
+#ENDIF
+#IFNDEF C_SECUP_CONTENT_CATEGORY_ARCHIVE
+Define C_SECUP_CONTENT_CATEGORY_ARCHIVE  for ".zip,.7z,.tar,.gz,.tgz"
+#ENDIF
+
 #IFNDEF C_SECUP_CHECK_VIRUS_DEFAULT
 Define C_SECUP_CHECK_VIRUS_DEFAULT for True
 #ENDIF
